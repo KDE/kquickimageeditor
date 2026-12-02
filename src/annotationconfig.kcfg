@@ -40,7 +40,7 @@
     </entry>
     <entry name="ellipseStrokeWidth" type="UInt">
         <label>Stroke width for ellipse annotation tool</label>
-        <default>2</default>
+        <default>5</default>
         <min>0</min>
     </entry>
 
@@ -66,7 +66,7 @@
     </entry>
     <entry name="ellipseStrokeColor" type="Color">
         <label>Stroke color for ellipse annotation tool</label>
-        <default>0,0,0,255</default>
+        <default>255,0,0,255</default>
     </entry>
 
     <entry name="rectangleFillColor" type="Color">
@@ -75,7 +75,7 @@
     </entry>
     <entry name="ellipseFillColor" type="Color">
         <label>Fill color for ellipse annotation tool</label>
-        <default>255,0,0,255</default>
+        <default>transparent</default>
     </entry>
     <entry name="numberFillColor" type="Color">
         <label>Fill color for number annotation tool</label>
