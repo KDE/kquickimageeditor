@@ -426,10 +426,10 @@ public:
         return newRect;
     }
 
-    Q_INVOKABLE static inline QRectF rectAspectRatioedForHandle(const QRectF &rect, qreal ratio, int edges) noexcept
+    Q_INVOKABLE static inline QRectF rectAspectRatioedForHandle(const QRectF &rect, qreal ratio, int edges, const QRectF &clipRect = {}) noexcept
     {
         if (ratio <= 0) {
-            return rect;
+            return clipRect.isValid() ? rectClipped(rect, clipRect) : rect;
         }
         const bool square = ratio == 1;
         const bool landscape = ratio > 1;
@@ -445,8 +445,8 @@ public:
         } else if ((portrait && !hEdge) || (vEdge)) {
             size = {std::abs(size.height()) * ratio * std::copysign(1.0, size.width()), size.height()};
         } else if (square) {
-            auto w = std::abs(std::sqrt(rect.width() * rect.height() / ratio));
-            auto h = std::abs(std::sqrt(rect.width() * rect.height() * ratio));
+            auto w = std::abs(std::sqrt(std::abs(rect.width() * rect.height()) / ratio));
+            auto h = std::abs(std::sqrt(std::abs(rect.width() * rect.height()) * ratio));
             size = {w * std::copysign(1.0, size.width()), h * std::copysign(1.0, size.height())};
         }
         auto wdiff = size.width() - rect.width();
@@ -462,17 +462,82 @@ public:
         } else if (hEdge) {
             pos.ry() -= hdiff / 2;
         }
+
+        if (!clipRect.isValid()) {
+            return {pos, size};
+        }
+
+        const auto bounds = clipRect.normalized();
+        const qreal sw = size.width() < 0 ? -1.0 : 1.0;
+        const qreal sh = size.height() < 0 ? -1.0 : 1.0;
+        qreal aw = std::abs(size.width());
+        qreal ah = std::abs(size.height());
+
+        const qreal anchorX = (edges & Qt::LeftEdge) ? (pos.x() + size.width()) : (edges & Qt::RightEdge) ? pos.x() : (pos.x() + size.width() / 2.0);
+        const qreal anchorY = (edges & Qt::TopEdge) ? (pos.y() + size.height()) : (edges & Qt::BottomEdge) ? pos.y() : (pos.y() + size.height() / 2.0);
+
+        const bool growsRight = (edges & Qt::LeftEdge) ? (sw < 0) : (sw > 0);
+        const bool growsDown = (edges & Qt::TopEdge) ? (sh < 0) : (sh > 0);
+
+        const qreal maxW = (edges & (Qt::LeftEdge | Qt::RightEdge)) ? std::max<qreal>(0.0, growsRight ? (bounds.right() - anchorX) : (anchorX - bounds.left()))
+                                                                    : bounds.width();
+        const qreal maxH = (edges & (Qt::TopEdge | Qt::BottomEdge)) ? std::max<qreal>(0.0, growsDown ? (bounds.bottom() - anchorY) : (anchorY - bounds.top()))
+                                                                    : bounds.height();
+
+        if (aw > 0 && ah > 0) {
+            const qreal scale = std::min({1.0, maxW / aw, maxH / ah});
+            aw *= scale;
+            ah *= scale;
+        }
+
+        size = {sw * aw, sh * ah};
+
+        if (edges & Qt::LeftEdge) {
+            pos.setX(anchorX - size.width());
+        } else if (edges & Qt::RightEdge) {
+            pos.setX(anchorX);
+        } else {
+            const qreal left = clamp(anchorX - aw / 2.0, bounds.left(), bounds.right() - aw);
+            pos.setX(sw > 0 ? left : left + aw);
+        }
+
+        if (edges & Qt::TopEdge) {
+            pos.setY(anchorY - size.height());
+        } else if (edges & Qt::BottomEdge) {
+            pos.setY(anchorY);
+        } else {
+            const qreal top = clamp(anchorY - ah / 2.0, bounds.top(), bounds.bottom() - ah);
+            pos.setY(sh > 0 ? top : top + ah);
+        }
+
         return {pos, size};
     }
 
-    Q_INVOKABLE static inline QRectF rectAspectRatioed(const QRectF &rect, qreal ratio) noexcept
+    Q_INVOKABLE static inline QRectF rectAspectRatioed(const QRectF &rect, qreal ratio, const QRectF &clipRect = {}) noexcept
     {
         if (ratio <= 0) {
-            return rect;
+            return clipRect.isValid() ? rectClipped(rect, clipRect) : rect;
         }
-        auto w = std::sqrt(rect.width() * rect.height() * ratio);
-        auto h = std::sqrt(rect.width() * rect.height() / ratio);
-        return {rect.x(), rect.y(), w, h};
+        const qreal sw = rect.width() < 0 ? -1.0 : 1.0;
+        const qreal sh = rect.height() < 0 ? -1.0 : 1.0;
+        const qreal area = std::abs(rect.width() * rect.height());
+        qreal w = std::sqrt(area * ratio);
+        qreal h = std::sqrt(area / ratio);
+        auto x = rect.x();
+        auto y = rect.y();
+        if (clipRect.isValid()) {
+            const auto bounds = clipRect.normalized();
+            x = clamp(x, bounds.left(), bounds.right());
+            y = clamp(y, bounds.top(), bounds.bottom());
+            const qreal maxW = std::max<qreal>(0.0, sw > 0 ? (bounds.right() - x) : (x - bounds.left()));
+            const qreal maxH = std::max<qreal>(0.0, sh > 0 ? (bounds.bottom() - y) : (y - bounds.top()));
+            if (w > 0 && h > 0) {
+                const qreal scale = std::min({1.0, maxW / w, maxH / h});
+                w *= scale;
+                h *= scale;
+            }
+        }
+        return {x, y, sw * w, sh * h};
     }
 
     /*!

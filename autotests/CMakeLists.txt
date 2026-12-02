@@ -45,3 +45,12 @@ ecm_mark_as_test(coloradjustmenttest_bin)
 add_test(NAME coloradjustmenttest COMMAND coloradjustmenttest_bin)
 # Timeout after 10 seconds in case it hangs.
 set_tests_properties(stackblurtest PROPERTIES TIMEOUT 10)
+
+add_executable(utilstest_bin
+    utilstest.cpp
+)
+target_include_directories(utilstest_bin PRIVATE ../src/annotations)
+target_link_libraries(utilstest_bin PRIVATE Qt::Test Qt::Gui Qt::Concurrent)
+ecm_mark_as_test(utilstest_bin)
+add_test(NAME utilstest COMMAND utilstest_bin)
+set_tests_properties(utilstest PROPERTIES TIMEOUT 10)

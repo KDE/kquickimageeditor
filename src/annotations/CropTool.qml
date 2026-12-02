@@ -78,8 +78,7 @@ Loader {
                 let w = Utils.dprRound(activeTranslation.x, Screen.devicePixelRatio) / root.viewport.scale
                 let h = Utils.dprRound(activeTranslation.y, Screen.devicePixelRatio) / root.viewport.scale
                 let rect = Qt.rect(pressPosition.x, pressPosition.y, w, h)
-                rect = Utils.rectAspectRatioed(rect, aspectRatio)
-                rect = Utils.rectClipped(rect, baseItem.maxRect())
+                rect = Utils.rectAspectRatioed(rect, aspectRatio, baseItem.maxRect())
                 setItemRect(selectionItem, rect)
             }
         }
@@ -107,11 +106,23 @@ Loader {
         }
 
         Connections {
+            target: root.tool
+            function onAspectRatioChanged() {
+                if (root.tool.geometry.width > 0 && root.tool.geometry.height > 0) {
+                    const rect = Utils.rectAspectRatioed(root.tool.geometry, root.tool.aspectRatio, baseItem.maxRect())
+                    baseItem.setItemRect(selectionItem, rect)
+                    if (!baseItem.dragging) {
+                        root.tool.geometry = Utils.rectNormalized(rect)
+                    }
+                }
+            }
+        }
+
+        Connections {
             target: root.document
             // Clip selection in case someone undos/redos a crop while this tool is active
             function onUndoStackDepthChanged() {
-                let rect = Utils.rectAspectRatioed(baseItem.itemRect(selectionItem), root.tool.aspectRatio)
-                rect = Utils.rectClipped(rect, baseItem.maxRect())
+                const rect = Utils.rectAspectRatioed(baseItem.itemRect(selectionItem), root.tool.aspectRatio, baseItem.maxRect())
                 baseItem.setItemRect(selectionItem, rect)
             }
             function onCanvasRectChanged() {
@@ -275,8 +286,7 @@ Loader {
                         } else if (handle.edges & Qt.BottomEdge) {
                             rect.height += delta.y
                         }
-                        rect = Utils.rectAspectRatioedForHandle(rect, root.tool.aspectRatio, handle.edges)
-                        rect = Utils.rectClipped(rect, baseItem.maxRect())
+                        rect = Utils.rectAspectRatioedForHandle(rect, root.tool.aspectRatio, handle.edges, baseItem.maxRect())
                         setItemRect(selectionItem, rect)
                     }
                 }
