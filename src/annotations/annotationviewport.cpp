@@ -538,7 +538,7 @@ void AnnotationViewport::mousePressEvent(QMouseEvent *event)
     auto transform = d->document->d->inputTransform;
     auto [dx, dy] = d->inputOffset();
     transform.translate(dx, dy);
-    d->lastDocumentPressPos = transform.map(pressPos);
+    d->lastDocumentPressPos = Utils::dprRound(transform.map(event->position()), d->document->imageDpr());
 
     if (toolType == AnnotationTool::SelectTool) {
         auto margin = 4;
@@ -566,13 +566,12 @@ void AnnotationViewport::mouseMoveEvent(QMouseEvent *event)
     }
 
     auto tool = d->document->tool();
-    auto mousePos = Utils::dprRound(event->position(), window()->devicePixelRatio());
     auto transform = d->document->d->inputTransform;
     auto [dx, dy] = d->inputOffset();
     transform.translate(dx, dy);
+    auto documentMousePos = Utils::dprRound(transform.map(event->position()), d->document->imageDpr());
     auto wrapper = d->document->selectedItemWrapper();
     if (tool->type() == AnnotationTool::SelectTool && wrapper->hasSelection() && d->allowDraggingSelection) {
-        auto documentMousePos = transform.map(mousePos);
         auto delta = wrapper->d->transform.inverted().map(documentMousePos - d->lastDocumentPressPos);
         QMatrix4x4 matrix;
         matrix.translate(delta.x(), delta.y());
@@ -587,7 +586,7 @@ void AnnotationViewport::mouseMoveEvent(QMouseEvent *event)
         if (event->modifiers() & Qt::ControlModifier) {
             options |= ContinueOption::CenterResize;
         }
-        d->document->continueItem(transform.map(mousePos), options);
+        d->document->continueItem(documentMousePos, options);
     }
 
     d->setHoveredMousePath({});
