@@ -357,11 +357,22 @@ class Utils : public QObject
 public:
     Utils(QObject *parent = nullptr);
 
-    template<typename T>
-    constexpr static inline T dprRound(T value, qreal dpr) noexcept
+    template<typename T = qreal, typename V>
+    constexpr static inline T dprRound(V value, qreal dpr) noexcept
     {
-        // Using qRound because std::round isn't constexpr until C++23
-        return qRound(value * dpr) / dpr;
+        return std::round(value * dpr) / dpr;
+    }
+
+    template<typename T = qreal, typename V>
+    constexpr static inline T dprFloor(V value, qreal dpr) noexcept
+    {
+        return std::floor(value * dpr) / dpr;
+    }
+
+    template<typename T = qreal, typename V>
+    constexpr static inline T dprCeil(V value, qreal dpr) noexcept
+    {
+        return std::ceil(value * dpr) / dpr;
     }
 
     /*!
@@ -386,7 +397,19 @@ public:
      */
     Q_INVOKABLE constexpr static inline QVector2D dprRound(const QVector2D &value, qreal dpr) noexcept
     {
-        return {dprRound(value.x(), dpr), dprRound(value.y(), dpr)};
+        return {dprRound<float>(value.x(), dpr), dprRound<float>(value.y(), dpr)};
+    }
+
+    /*!
+     * \qmlmethod rect Utils::rectRoundedOut(rect rect, real dpr)
+     */
+    Q_INVOKABLE constexpr static inline QRectF rectRoundedOut(const QRectF &rect, qreal dpr) noexcept
+    {
+        auto l = rect.left();
+        auto t = rect.top();
+        auto r = rect.right();
+        auto b = rect.bottom();
+        return {QPointF{dprFloor(l, dpr), dprFloor(t, dpr)}, QPointF{dprCeil(r, dpr), dprCeil(b, dpr)}};
     }
 
     /*!
