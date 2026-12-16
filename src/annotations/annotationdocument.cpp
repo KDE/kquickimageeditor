@@ -1054,21 +1054,7 @@ void AnnotationDocumentPrivate::setRepaintRegion(const QRectF &rect, AnnotationD
         return;
     }
     // HACK: workaround not always repainting everywhere it should with fractional scaling.
-    auto biggerRect = rect.normalized().adjusted(-1, -1, 0, 0).toAlignedRect();
-    /* QRegion has a QRect overload for operator+=, but not for operator|=.
-     *
-     * `region += rect` is not the same as `region = region.united(rect)`. It will try to add the
-     * rect directly instead of making a copy of itself with the rect added.
-     *
-     * QRegion only works with ints, so we need to convert the rect to image coordinates or ensure
-     * The region contains a bit more than the rect with toAlignedRect.
-     * We normalize the rect because operator+= will no-op if `rect.isEmpty()`.
-     * `QRectF::isEmpty()` is true when the size is 0 or negative.
-     */
-    if (!canvasRect.intersects(transform.mapRect(biggerRect))) {
-        // No point in trying to transform or add to the region if true.
-        return;
-    }
+    auto biggerRect = rect.adjusted(-1, -1, 0, 0).toAlignedRect();
     const auto oldTypes = this->repaintTypes.load(std::memory_order_relaxed);
     const bool emitRepaintNeeded = repaintRegion.isEmpty() || !oldTypes.testFlags(types);
     repaintRegion += biggerRect;
