@@ -49,7 +49,7 @@ public:
     // The types of things to repaint.
     std::atomic<RepaintTypes> repaintTypes{RepaintType::NoTypes};
     // Where a repaint is needed. Set using untransformed document coordinates.
-    QRegion repaintRegion;
+    QPainterPath repaintRegion;
 
     // The rectangle that contains the document area.
     QRectF canvasRect;
@@ -96,6 +96,7 @@ public:
     {
         repaintDebouncer->setSingleShot(true);
         repaintDebouncer->setInterval(0);
+        repaintRegion.setFillRule(Qt::WindingFill);
     }
 
     // Set the canvas rect, device pixel ratio and image size, then reset the images.
@@ -124,7 +125,7 @@ public:
     // Paint the annotations intersecting the region.
     // The region is expected to be in image coordinates.
     // If the span is not set, all annotations intersecting the region will be painted.
-    void paintAnnotations(QPainter *painter, const QRegion &imageRegion, std::optional<History::SubRange> range = std::nullopt) const;
+    void paintAnnotations(QPainter *painter, const QPainterPath &imageRegion, std::optional<History::SubRange> range = std::nullopt) const;
 
     // Get an image that only uses a part of the history.
     QImage rangeImage(History::SubRange range) const;

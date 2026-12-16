@@ -69,7 +69,7 @@ struct UpdateImages {
         QPainter painter(&d->annotationsImage);
         painter.setTransform(d->renderTransform.toTransform());
         // Set clip region to prevent over-painting shadows or semi-transparent annotations near the region.
-        painter.setClipRegion(d->repaintRegion);
+        painter.setClipPath(d->repaintRegion);
         // Clear mode is needed to actually clear the region.
         painter.setCompositionMode(QPainter::CompositionMode_Clear);
         // The painter is clipped to the region, so we can just use eraseRect.
@@ -78,7 +78,6 @@ struct UpdateImages {
         painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
         d->paintAnnotations(&painter, d->repaintRegion);
         painter.end();
-        d->repaintRegion = {};
     }
     inline Types operator()() const
     {
@@ -91,6 +90,7 @@ struct UpdateImages {
         if (types.testFlag(Type::Annotations)) {
             updateAnnotationsImage();
         }
+        d->repaintRegion.clear();
         d->repaintTypes = Type::NoTypes;
         d->repaintTypes.notify_all();
         // could be in a different thread
@@ -461,7 +461,7 @@ void AnnotationDocumentPrivate::paintImageView(QPainter *painter, const QImage &
     }
 }
 
-void AnnotationDocumentPrivate::paintAnnotations(QPainter *painter, const QRegion &region, std::optional<History::SubRange> range) const
+void AnnotationDocumentPrivate::paintAnnotations(QPainter *painter, const QPainterPath &region, std::optional<History::SubRange> range) const
 {
     if (!painter || region.isEmpty()) {
         return;
@@ -487,16 +487,16 @@ void AnnotationDocumentPrivate::paintAnnotations(QPainter *painter, const QRegio
             return false;
         }
         return std::get<Traits::Highlight::Opt>(renderedItem->traits()).has_value() //
-            && history.itemVisible(item) && region.intersects(visual->rect.toAlignedRect());
+            && history.itemVisible(item) && region.intersects(visual->rect);
     });
     if (hasHighlighter) {
         bool hasDifferentClip = false;
-        QRegion oldRegion;
+        QPainterPath oldRegion;
         if (painter->hasClipping()) {
-            oldRegion = painter->clipRegion();
+            oldRegion = painter->clipPath();
             hasDifferentClip = oldRegion != region;
             if (hasDifferentClip) {
-                painter->setClipRegion(region);
+                painter->setClipPath(region);
             }
         }
         auto transform = painter->transform();
@@ -504,7 +504,7 @@ void AnnotationDocumentPrivate::paintAnnotations(QPainter *painter, const QRegio
         paintImageView(painter, q->canvasBaseImage());
         painter->setTransform(transform);
         if (hasDifferentClip) {
-            painter->setClipRegion(oldRegion);
+            painter->setClipPath(oldRegion);
         }
     }
     for (auto it = begin; it != end; ++it) {
@@ -519,7 +519,7 @@ void AnnotationDocumentPrivate::paintAnnotations(QPainter *painter, const QRegio
             continue;
         }
         auto &visual = std::get<Traits::Visual::Opt>(renderedItem->traits());
-        if (!region.intersects(visual->rect.toAlignedRect())) {
+        if (!region.intersects(visual->rect)) {
             continue;
         }
 
@@ -615,7 +615,10 @@ QImage AnnotationDocumentPrivate::rangeImage(History::SubRange range) const
 {
     auto image = baseImage;
     QPainter p(&image);
-    paintAnnotations(&p, UtilsNS::deviceIndependentRect(image).toAlignedRect(), range);
+    QPainterPath region;
+    region.setFillRule(Qt::WindingFill);
+    region.addRect(UtilsNS::deviceIndependentRect(image));
+    paintAnnotations(&p, region, range);
     p.end();
     return image;
 }
@@ -1055,7 +1058,7 @@ void AnnotationDocumentPrivate::setRepaintRegion(const QRectF &rect, AnnotationD
     }
     const auto oldTypes = this->repaintTypes.load(std::memory_order_relaxed);
     const bool emitRepaintNeeded = repaintRegion.isEmpty() || !oldTypes.testFlags(types);
-    repaintRegion += rect.toAlignedRect();
+    repaintRegion.addRect(rect);
     types |= oldTypes;
     this->repaintTypes = types;
     this->repaintTypes.notify_all();
@@ -1068,7 +1071,8 @@ void AnnotationDocumentPrivate::setRepaintRegion(AnnotationDocument::RepaintType
 {
     const auto oldTypes = this->repaintTypes.load(std::memory_order_relaxed);
     const bool emitRepaintNeeded = repaintRegion.isEmpty() || !oldTypes.testFlags(types);
-    repaintRegion = invertedTransform.mapRect(canvasRect).toAlignedRect();
+    repaintRegion.clear();
+    repaintRegion.addRect(invertedTransform.mapRect(canvasRect));
     types |= oldTypes;
     this->repaintTypes = types;
     this->repaintTypes.notify_all();
