@@ -277,7 +277,7 @@ Q_SIGNALS:
     /*!
      * Emitted after graphics have been updated.
      */
-    void repainted(AnnotationDocument::RepaintTypes types);
+    void repainted(AnnotationDocument::RepaintTypes types, const QPainterPath &region);
 
 private:
     friend class AnnotationDocumentPrivate;

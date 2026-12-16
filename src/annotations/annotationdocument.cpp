@@ -90,12 +90,13 @@ struct UpdateImages {
         if (types.testFlag(Type::Annotations)) {
             updateAnnotationsImage();
         }
+        QPainterPath updateRegion = d->repaintRegion;
         d->repaintRegion.clear();
         d->repaintTypes = Type::NoTypes;
         d->repaintTypes.notify_all();
         // could be in a different thread
-        QMetaObject::invokeMethod(d->q, [this] {
-            Q_EMIT d->q->repainted(types);
+        QMetaObject::invokeMethod(d->q, [this, updateRegion] {
+            Q_EMIT d->q->repainted(types, updateRegion);
         });
         return types;
     }
