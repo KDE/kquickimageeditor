@@ -224,8 +224,7 @@ public:
     bool allowDraggingSelection = false;
     bool acceptKeyReleaseEvents = false;
     QPainterPath hoveredMousePath;
-    bool updateBaseImageTexture = true;
-    bool updateAnnotationsTexture = true;
+    AnnotationDocument::RepaintTypes updateTextureTypes = AnnotationDocument::RepaintType::All;
     UniformData::Ptr uniformData = std::make_shared<UniformData>();
 
     AnnotationViewportPrivate(AnnotationViewport *q)
@@ -300,8 +299,7 @@ void AnnotationViewport::setViewportRect(const QRectF &rect)
     }
     d->viewportRect = rect;
     Q_EMIT viewportRectChanged();
-    d->updateBaseImageTexture = true;
-    d->updateAnnotationsTexture = true;
+    d->updateTextureTypes = AnnotationDocument::RepaintType::All;
     update();
 }
 
@@ -321,11 +319,13 @@ void AnnotationViewport::setDocument(AnnotationDocument *doc)
     }
 
     d->document = doc;
-    auto updateTextures = [this](AnnotationDocument::RepaintTypes types) {
+    auto updateTextures = [this](AnnotationDocument::RepaintTypes types, const QPainterPath &region) {
         using RepaintType = AnnotationDocument::RepaintType;
-        d->updateBaseImageTexture |= types.testFlag(RepaintType::BaseImage);
-        d->updateAnnotationsTexture |= types.testFlag(RepaintType::Annotations);
-        if (d->updateBaseImageTexture || d->updateAnnotationsTexture) {
+        if (!region.intersects(d->viewportRect)) {
+            return;
+        }
+        d->updateTextureTypes |= types;
+        if (d->updateTextureTypes != RepaintType::NoTypes) {
             update();
         }
     };
@@ -693,6 +693,9 @@ QSGNode *AnnotationViewport::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeDa
 
     auto getImage = [&](const QImage &source) -> QImage {
         const auto sourceBounds = source.rect();
+        if (!sourceBounds.intersects(imageView)) {
+            return {};
+        }
         auto image = imageView == sourceBounds ? source : source.copy(imageView);
         if (image.isNull() || qFuzzyCompare(imageScale, 1)) {
             return image;
@@ -704,7 +707,8 @@ QSGNode *AnnotationViewport::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeDa
     if (d->uniformData->dirtyFlags != UniformData::DirtyFlag::None) {
         baseImageNode->markDirty(BaseImageNode::DirtyMaterial);
     }
-    if (!baseImageNode->texture() || d->updateBaseImageTexture) {
+    using RepaintType = AnnotationDocument::RepaintType;
+    if (!baseImageNode->texture() || d->updateTextureTypes.testFlag(RepaintType::BaseImage)) {
         auto image = getImage(d->document->canvasBaseImage());
         QQuickWindow::CreateTextureOptions createTextureOptions = QQuickWindow::TextureHasMipmaps;
         if (image.hasAlphaChannel()) {
@@ -713,11 +717,11 @@ QSGNode *AnnotationViewport::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeDa
             createTextureOptions |= QQuickWindow::TextureIsOpaque;
         }
         baseImageNode->setTexture(window->createTextureFromImage(image, createTextureOptions));
-        d->updateBaseImageTexture = false;
+        d->updateTextureTypes.setFlag(RepaintType::BaseImage, false);
     }
 
     auto annotationsNode = node->annotationsNode();
-    if (!annotationsNode->texture() || d->updateAnnotationsTexture) {
+    if (!annotationsNode->texture() || d->updateTextureTypes.testFlag(RepaintType::Annotations)) {
         const auto image = d->document->annotationsImage();
         if (!image.isNull()) {
             annotationsNode->setTexture(window->createTextureFromImage(getImage(image)));
@@ -725,7 +729,7 @@ QSGNode *AnnotationViewport::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeDa
                 node->appendChildNode(annotationsNode);
             }
         }
-        d->updateAnnotationsTexture = false;
+        d->updateTextureTypes.setFlag(RepaintType::Annotations, false);
     }
 
     auto setupImageNode = [&](auto *node) {
@@ -752,8 +756,7 @@ QSGNode *AnnotationViewport::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeDa
 void AnnotationViewport::itemChange(ItemChange change, const ItemChangeData &value)
 {
     if (change == ItemDevicePixelRatioHasChanged) {
-        d->updateBaseImageTexture = true;
-        d->updateAnnotationsTexture = true;
+        d->updateTextureTypes = AnnotationDocument::RepaintType::All;
         update();
     }
     QQuickItem::itemChange(change, value);
