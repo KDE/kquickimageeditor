@@ -335,28 +335,28 @@ QPainterPath Traits::createInteractivePath(const OptTuple &traits)
     return mousePath.simplified();
 }
 
-QRectF Traits::createVisualRect(const OptTuple &traits)
+QRectF Traits::createVisualRect(const OptTuple &traits, qreal dpr)
 {
     auto &geometry = std::get<Geometry::Opt>(traits);
     auto &stroke = std::get<Stroke::Opt>(traits);
     if (!geometry) {
         return {};
     }
-    QRectF visualRect;
+    QRectF visualRect = geometry->path.boundingRect();
     if (stroke) {
-        visualRect = stroke->path.boundingRect() | geometry->path.boundingRect();
-    } else {
-        visualRect = geometry->path.boundingRect();
+        visualRect |= stroke->path.boundingRect();
     }
     // Add Shadow margins if not empty.
     auto &shadow = std::get<Shadow::Opt>(traits);
     if (shadow && shadow->enabled && !visualRect.isEmpty()) {
         visualRect += Shadow::margins;
     }
-    return visualRect;
+    // Mouse events from windows with fractional scaling can cause the painted
+    // region to be slightly outside the visual rect, so we round out the rect.
+    return Utils::rectRoundedOut(visualRect, dpr);
 }
 
-void Traits::fastInitOptTuple(OptTuple &traits)
+void Traits::fastInitOptTuple(OptTuple &traits, qreal dpr)
 {
     auto &geometry = std::get<Geometry::Opt>(traits);
     if (geometry) {
@@ -373,14 +373,14 @@ void Traits::fastInitOptTuple(OptTuple &traits)
         // Set Visual::rect from Stroke and Geometry if empty.
         auto &visual = std::get<Visual::Opt>(traits);
         if (visual && visual->rect.isEmpty()) {
-            visual->rect = createVisualRect(traits);
+            visual->rect = createVisualRect(traits, dpr);
         }
     }
 }
 
-void Traits::initOptTuple(OptTuple &traits)
+void Traits::initOptTuple(OptTuple &traits, qreal dpr)
 {
-    fastInitOptTuple(traits);
+    fastInitOptTuple(traits, dpr);
     auto &interactive = std::get<Interactive::Opt>(traits);
     if (interactive && interactive->path.isEmpty()) {
         // Set Interactive::path from Stroke and Geometry if empty.
@@ -437,10 +437,10 @@ void Traits::clearForInit(OptTuple &traits)
     clearForInitHelper<Text>(traits);
 }
 
-void Traits::reInitTraits(OptTuple &traits)
+void Traits::reInitTraits(OptTuple &traits, qreal dpr)
 {
     clearForInit(traits);
-    initOptTuple(traits);
+    initOptTuple(traits, dpr);
 }
 
 void Traits::transformTraits(const QTransform &transform, OptTuple &traits)

@@ -97,20 +97,20 @@ QPainterPath createStrokePath(const OptTuple &traits, const QPen *otherPen = nul
 QPainterPath createInteractivePath(const OptTuple &traits);
 
 // Constructs a visualRect based on the available traits.
-QRectF createVisualRect(const OptTuple &traits);
+QRectF createVisualRect(const OptTuple &traits, qreal dpr);
 
 // Excludes computationally expensive parts that aren't needed for rendering
-void fastInitOptTuple(OptTuple &traits);
+void fastInitOptTuple(OptTuple &traits, qreal dpr);
 
 // Initialize an OptTuple the way a HistoryItem should have it.
 // Returns true if changes were done.
-void initOptTuple(OptTuple &traits);
+void initOptTuple(OptTuple &traits, qreal dpr);
 
 // Clear the given traits in the OptTuple for reinitialization.
 void clearForInit(OptTuple &traits);
 
 // clearForInit and initOptTuple
-void reInitTraits(OptTuple &traits);
+void reInitTraits(OptTuple &traits, qreal dpr);
 
 // Apply a transformation to the traits of OptTuple, when possible. Mainly for translations.
 // If you want to scale a path, you typically don't want to scale the stroke width, so you should

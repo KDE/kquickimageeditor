@@ -846,7 +846,7 @@ void AnnotationDocument::beginItem(const QPointF &point)
         std::get<Traits::Text::Opt>(temp.traits()).emplace(QString{}, d->tool->fontColor(), d->tool->font());
     }
 
-    Traits::initOptTuple(temp.traits());
+    Traits::initOptTuple(temp.traits(), imageDpr());
 
     auto newItem = std::make_shared<HistoryItem>(std::move(temp));
     d->setRepaintRegion(newItem->renderRect());
@@ -979,7 +979,7 @@ void AnnotationDocument::continueItem(const QPointF &point, ContinueOptions opti
     }
 
     Traits::clearForInit(item->traits());
-    Traits::fastInitOptTuple(item->traits());
+    Traits::fastInitOptTuple(item->traits(), imageDpr());
 
     if (isSelected) {
         *currentItem = *item;
@@ -998,7 +998,7 @@ void AnnotationDocument::finishItem()
         return;
     }
 
-    Traits::initOptTuple(item->traits());
+    Traits::initOptTuple(item->traits(), imageDpr());
     if (isSelected) {
         *currentItem = *item;
         d->selectedItemWrapper->d->reset();
@@ -1053,11 +1053,9 @@ void AnnotationDocumentPrivate::setRepaintRegion(const QRectF &rect, AnnotationD
         // No point in trying to transform or add to the region if not in the canvas rect.
         return;
     }
-    // HACK: workaround not always repainting everywhere it should with fractional scaling.
-    auto biggerRect = rect.adjusted(-1, -1, 0, 0).toAlignedRect();
     const auto oldTypes = this->repaintTypes.load(std::memory_order_relaxed);
     const bool emitRepaintNeeded = repaintRegion.isEmpty() || !oldTypes.testFlags(types);
-    repaintRegion += biggerRect;
+    repaintRegion += rect.toAlignedRect();
     types |= oldTypes;
     this->repaintTypes = types;
     this->repaintTypes.notify_all();
@@ -1152,7 +1150,7 @@ void SelectedItemWrapper::applyTransform(const QMatrix4x4 &matrix)
         // This does a scaled/sheared translation.
         appliedTransform.translate(-ox, -oy);
         path = appliedTransform.map(path);
-        Traits::reInitTraits(temp->traits());
+        Traits::reInitTraits(temp->traits(), d->document->imageDpr());
     }
     // NOTE: the order of arguments for operator* is important.
     // With a different order, the wrong scale/shear would be applied to translations.
@@ -1246,7 +1244,7 @@ void SelectedItemWrapper::setStrokeWidth(int width)
     }
     d->document->d->setRepaintRegion(temp->renderRect());
     stroke->pen.setWidthF(width);
-    Traits::reInitTraits(temp->traits());
+    Traits::reInitTraits(temp->traits(), d->document->imageDpr());
     d->document->d->setRepaintRegion(temp->renderRect());
     Q_EMIT strokeWidthChanged();
     Q_EMIT geometryPathChanged();
@@ -1360,7 +1358,7 @@ void SelectedItemWrapper::setFont(const QFont &font)
     }
     d->document->d->setRepaintRegion(temp->renderRect());
     text->font = font;
-    Traits::reInitTraits(temp->traits());
+    Traits::reInitTraits(temp->traits(), d->document->imageDpr());
     d->document->d->setRepaintRegion(temp->renderRect());
     Q_EMIT fontChanged();
     Q_EMIT geometryPathChanged();
@@ -1416,7 +1414,7 @@ void SelectedItemWrapper::setNumber(int number)
     }
     d->document->d->setRepaintRegion(temp->renderRect());
     text.value().emplace<Traits::Text::Number>(number);
-    Traits::reInitTraits(temp->traits());
+    Traits::reInitTraits(temp->traits(), d->document->imageDpr());
     d->document->d->setRepaintRegion(temp->renderRect());
     Q_EMIT numberChanged();
     Q_EMIT geometryPathChanged();
@@ -1447,7 +1445,7 @@ void SelectedItemWrapper::setText(const QString &string)
     }
     d->document->d->setRepaintRegion(temp->renderRect());
     text.value().emplace<Traits::Text::String>(string);
-    Traits::reInitTraits(temp->traits());
+    Traits::reInitTraits(temp->traits(), d->document->imageDpr());
     d->document->d->setRepaintRegion(temp->renderRect());
     Q_EMIT textChanged();
     Q_EMIT geometryPathChanged();
@@ -1476,7 +1474,7 @@ void SelectedItemWrapper::setShadow(bool enabled)
     }
     d->document->d->setRepaintRegion(temp->renderRect());
     shadow->enabled = enabled;
-    Traits::reInitTraits(temp->traits());
+    Traits::reInitTraits(temp->traits(), d->document->imageDpr());
     d->document->d->setRepaintRegion(temp->renderRect());
     Q_EMIT shadowChanged();
 }
