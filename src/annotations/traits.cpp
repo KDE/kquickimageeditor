@@ -857,5 +857,3 @@ QDebug operator<<(QDebug debug, const Traits::OptTuple &optTuple)
     debug << ')';
     return debug;
 }
-
-#include "moc_traits.cpp"

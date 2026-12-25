@@ -326,5 +326,3 @@ QDebug operator<<(QDebug debug, const History &history)
     debug << ')';
     return debug;
 }
-
-#include "moc_history.cpp"
